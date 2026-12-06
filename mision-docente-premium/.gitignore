@@ -1,0 +1,5 @@
+assets/
+pages_src/
+__pycache__/
+content/__pycache__/
+*.pyc
