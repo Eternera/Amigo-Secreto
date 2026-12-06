@@ -485,11 +485,14 @@ def build():
                     img = fit_image(path, PAGE_W - 2 * MARGIN, 8.2 * inch)
                     if img:
                         story.append(img)
-                    story.append(Paragraph(
+                    caption = (
+                        "Lámina regenerada con texto jurídico verificado (sin recuadros improvisados). "
+                        "El bloque de estudio precedente amplía artículos, casos y errores frecuentes."
+                        if corrected else
                         "Identidad gráfica original conservada. Cualquier precisión jurídica adicional está en el bloque de estudio "
-                        "precedente (texto editable).",
-                        S["Small"],
-                    ))
+                        "precedente (texto editable)."
+                    )
+                    story.append(Paragraph(caption, S["Small"]))
             story.append(PageBreak())
 
         # Special rebuilt sheets for 1965 types and 1278 if only flagged on lamina3/lamina
