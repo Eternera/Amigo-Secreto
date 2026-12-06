@@ -33,10 +33,30 @@ from reportlab.platypus import (
 )
 
 ROOT = Path(__file__).resolve().parent
-ASSETS = ROOT / "assets_clean"
+# Prefer compressed JPEG assets for a lighter PDF; fall back to assets_clean.
+ASSETS = ROOT / "assets_compressed"
+if not ASSETS.exists():
+    ASSETS = ROOT / "assets_clean"
 OUT_DIR = ROOT / "build"
 OUT_PDF = OUT_DIR / "MISION_DOCENTE_Normativa_Educativa_Colombiana_Edicion_Premium_Definitiva.pdf"
 FINAL_NAME = "MISIÓN DOCENTE — Normativa Educativa Colombiana — Edición Premium Definitiva.pdf"
+
+
+def resolve_asset(name: str | None) -> Path | None:
+    """Resolve lamina filename across .jpg/.png regardless of stored extension."""
+    if not name:
+        return None
+    direct = ASSETS / name
+    if direct.exists():
+        return direct
+    stem = Path(name).stem
+    for ext in (".jpg", ".jpeg", ".png", ".webp"):
+        cand = ASSETS / f"{stem}{ext}"
+        if cand.exists():
+            return cand
+    # last resort: clean originals
+    clean = ROOT / "assets_clean" / name
+    return clean if clean.exists() else None
 
 sys.path.insert(0, str(ROOT))
 from content.norms import NORMS, RELATED, CONSULTA
@@ -208,8 +228,11 @@ def on_cover(canvas, doc):
     canvas.restoreState()
 
 
-def fit_image(path: Path, max_w, max_h):
-    if not path.exists():
+def fit_image(path: Path | None, max_w, max_h):
+    if path is None:
+        return None
+    path = resolve_asset(path.name) if path.suffix and not path.exists() else path
+    if path is None or not path.exists():
         return None
     im = Image.open(path)
     w, h = im.size
@@ -249,8 +272,8 @@ def build():
 
     # ========== COVER ==========
     story.append(NextPageTemplate("main"))
-    cover_img = ASSETS / "portada.jpg"
-    if cover_img.exists():
+    cover_img = resolve_asset("portada.jpg")
+    if cover_img:
         # Full-bleed-ish cover composition
         img = fit_image(cover_img, PAGE_W - inch, 4.6 * inch)
         if img:
@@ -329,7 +352,7 @@ def build():
         "comunitaria y elección familiar. No los intercambies.",
         S["BodyText2"],
     ))
-    mapa = ASSETS / "mapa_normas.png"
+    mapa = resolve_asset("mapa_normas.png")
     img = fit_image(mapa, PAGE_W - 2 * MARGIN, 3.3 * inch)
     if img:
         story.append(img)
@@ -429,7 +452,7 @@ def build():
                 laminas.append((key, n[key], n.get(f"rebuild_{key}", False) or (key == "lamina" and n.get("rebuild_lamina"))))
 
         for key, fname, rebuild in laminas:
-            path = ASSETS / fname
+            path = resolve_asset(fname)
             corrected = "corregida" in fname
             banner_note = (
                 " · versión limpia (sin recuadros improvisados)" if rebuild
@@ -470,8 +493,8 @@ def build():
                 story.append(rt)
                 story.append(Spacer(1, 8))
                 # Decorative hero (no corrupt overlay art)
-                hero = ASSETS / "hero_teacher_students.png"
-                if hero.exists():
+                hero = resolve_asset("hero_teacher_students.png")
+                if hero:
                     himg = fit_image(hero, 2.4 * inch, 2.2 * inch)
                     if himg:
                         story.append(himg)
@@ -480,7 +503,7 @@ def build():
                     S["Small"],
                 ))
             else:
-                if path.exists():
+                if path:
                     # Vertical adaptation: image with readable size
                     img = fit_image(path, PAGE_W - 2 * MARGIN, 8.2 * inch)
                     if img:
@@ -539,7 +562,7 @@ def build():
         for _ in range(4):
             story.append(Paragraph("________________________________________________________________", S["Small"]))
     # comparative lamina
-    comp = ASSETS / "comparativo.png"
+    comp = resolve_asset("comparativo.png")
     img = fit_image(comp, PAGE_W - 2 * MARGIN, 3.2 * inch)
     if img:
         story.append(Spacer(1, 8))
